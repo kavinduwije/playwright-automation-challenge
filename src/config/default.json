@@ -1,0 +1,14 @@
+{
+  "baseUrl": "https://pocketaces2.github.io/",
+  "timeout": 30000,
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "retries": 1,
+  "workers": 4,
+  "credentials": {
+    "user": "demouser",
+    "password": "fashion123"
+  }
+}

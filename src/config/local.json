@@ -1,0 +1,7 @@
+{
+  "baseUrl": "https://playwright.dev/",
+  "credentials": {
+    "user": "local@example.com",
+    "password": "localpass"
+  }
+}

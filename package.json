@@ -1,0 +1,30 @@
+{
+  "name": "automation-challenge-playwright",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npx -y playwright@1.48.2 install --with-deps",
+    "build": "tsc -p .",
+    "test": "NODE_OPTIONS=--max-old-space-size=4096 playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "test:debug": "PWDEBUG=1 playwright test",
+    "trace:open": "playwright show-trace ./test-results/**/trace.zip",
+    "test:env:local": "ENV_NAME=local playwright test",
+    "test:env:staging": "ENV_NAME=staging playwright test",
+    "test:env:prod": "ENV_NAME=production playwright test",
+    "docker:build": "docker build -t pw-challenge .",
+    "docker:test:prod": "docker run --rm -e ENV_NAME=production -e BROWSERS=chromium pw-challenge",
+    "test:local": "dotenv -e .env.local -- playwright test",
+    "auth:setup": "playwright test tests/setup/auth.setup.ts --project=Chromium",
+    "auth:setup:local": "dotenv -e .env.local -- playwright test tests/setup/auth.setup.ts --project=Chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.48.2",
+    "@types/node": "^20.10.6",
+    "dotenv": "^16.4.5",
+    "dotenv-cli": "^11.0.0",
+    "typescript": "^5.6.3"
+  }
+}

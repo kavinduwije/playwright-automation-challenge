@@ -1,0 +1,21 @@
+services:
+  tests-local:
+    build: .
+    environment:
+      - ENV_NAME=local
+      - BROWSERS=${BROWSERS:-chromium}
+    # network_mode: host   # uncomment if you need to hit localhost from containers
+
+  tests-staging:
+    build: .
+    environment:
+      - ENV_NAME=staging
+      - BROWSERS=${BROWSERS:-chromium}
+    # network_mode: host   # uncomment if you need to hit localhost from containers
+
+  tests-production:
+    build: .
+    environment:
+      - ENV_NAME=production
+      - BROWSERS=${BROWSERS:-chromium}
+    # network_mode: host   # uncomment if you need to hit localhost from containers
