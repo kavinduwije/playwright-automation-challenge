@@ -1,176 +1,212 @@
-# Automation Challenge — Playwright + TypeScript
+# Playwright Automation Challenge
 
-Production-quality starter focused on **maintainability, evolutions, and scalability**. 
-It supports **config via CLI env or config files**, chooses the **preferred source (CLI)** and falls back automatically.
+Comprehensive end-to-end test suite for the FashionHub sample store, built on Playwright + TypeScript with first-class support for multi-environment execution, Dockerized workflows, and reproducible local fixtures.
 
-## Tech
-- Node.js **>= 18.19** (matches Playwright ESM requirement)
-- TypeScript
-- @playwright/test 1.48.x
+---
 
-## Structure
-```text
-.
-├─ src/
-│  ├─ config/
-│  │  ├─ default.json        # checked-in defaults
-│  │  └─ local.json          # developer overrides (example provided)
-│  ├─ pages/                 # Page Objects
-│  └─ utils/
-│     └─ env.ts              # config resolver: CLI env > config file > defaults
-├─ tests/
-│  └─ e2e/
-│     └─ smoke.spec.ts
-├─ playwright.config.ts
-├─ tsconfig.json
-├─ package.json
-└─ README.md
-```
+## 1. Requirements
 
-## Install
+- Node.js **>= 18.19** (ESM-compatible)
+- npm (ships with Node)
+- Docker Desktop (optional, for containerized runs)
+
+Install dependencies and Playwright browsers:
+
 ```bash
-# Use Node 18.19+ (suggested: nvm use 18)
-npm i
+npm install
 npm run setup
 ```
 
-## How config resolution works
-**Primary (preferred):** CLI environment variables  
-**Fallback:** `src/config/local.json` → `src/config/default.json`
+---
 
-Supported env vars:
-- `BASE_URL` — base URL of AUT (e.g., https://playwright.dev/)
-- `USER_EMAIL`, `USER_PASSWORD` — credentials if needed
-- `TIMEOUT` — global timeout in ms (e.g., 45000)
-- `BROWSERS` — comma list: `chromium,firefox,webkit`
+## 2. Project Layout
 
-The selected source is attached as an annotation in each test run (`config-source`).
-
-## Run tests
-```bash
-# Default (Chromium/Firefox/WebKit, baseUrl from config files)
-npm test
-
-# Headed
-npm run test:headed
-
-# Only Chromium, custom baseUrl using CLI env (preferred source)
-BASE_URL=https://playwright.dev/ BROWSERS=chromium npm test
-
-# Debug (opens Inspector)
-npm run test:debug
-
-# UI Mode
-npm run test:ui
+```
+.
+├─ src/
+│  ├─ config/                # environment & base URL mapping
+│  ├─ pages/                 # Page objects (e.g., LoginPage)
+│  └─ utils/                 # shared helpers (env resolver, console utilities…)
+├─ static/                   # local copy of FashionHub served in Docker/local runs
+│  └─ fashionhub/            # HTML pages + intentional console error on about.html
+├─ tests/
+│  ├─ e2e/                   # feature suites
+├─ scripts/                  # support scripts (local static server)
+├─ docker-entrypoint.sh      # boots static site then runs tests
+├─ playwright.config.ts
+├─ tsconfig.json
+└─ package.json
 ```
 
-## Build (because TypeScript)
-```bash
-npm run build
+Key E2E specs:
+
+| File                                   | Purpose |
+| -------------------------------------- | ------- |
+| `tests/e2e/console-logs.spec.ts`       | Ensures each primary nav route logs errors/warnings to terminal |
+| `tests/e2e/status-codes.spec.ts`       | Verifies major FashionHub routes return 2xx/3xx responses |
+| `tests/e2e/login.spec.ts`              | Validates login flow using page object + logout assertion |
+| `tests/e2e/github-pr-export.spec.ts`   | Scrapes GitHub PR list and exports CSV to `test-results/artifacts/` |
+
+---
+
+## 3. Configuration & Environments
+
+Configuration is resolved by `src/utils/env.ts` with the following precedence:
+
+1. Explicit CLI/env overrides (`BASE_URL`, `USER_EMAIL`, …)
+2. `ENV_NAME` mapping from `src/config/environments.json`
+3. `src/config/local.json` overrides
+4. `src/config/default.json` fallback
+
+### Common variables
+
+| Variable        | Description                                           |
+| --------------- | ----------------------------------------------------- |
+| `ENV_NAME`      | One of `local`, `staging`, `production` (per config)  |
+| `BASE_URL`      | Hard override for base URL (trumps ENV_NAME)         |
+| `BROWSERS`      | CSV list of browsers (`chromium,firefox,webkit`)     |
+
+`src/config/environments.json`:
+
+```json
+{
+  "local": "http://localhost:4000/fashionhub/",
+  "staging": "https://staging-env/fashionhub/",
+  "production": "https://pocketaces2.github.io/fashionhub/"
+}
 ```
 
-## CI example (GitHub Actions)
+---
+
+## 4. Running Tests Locally
+
+### Standard Playwright commands
+
+```bash
+npm test                      # run full matrix from config
+ENV_NAME=staging npm test     # target staging base URL
+BASE_URL=https://example.com npm test
+BROWSERS=chromium npm test    # restrict browsers
+npm run test:headed           # headed mode
+npm run test:ui               # UI explorer
+npm run test:debug            # inspector/debug
+```
+
+### Deterministic order
+
+`run-ordered-tests.sh` executes specs sequentially using `tests/e2e/test-order.list`:
+
+```bash
+ENV_NAME=local ./run-ordered-tests.sh
+```
+
+---
+
+## 5. Docker Workflows
+
+### Build once
+
+```bash
+docker compose build
+```
+
+The container entrypoint:
+1. Starts the static server (`scripts/start-local-server.mjs`)
+2. Waits until `http://localhost:4000/fashionhub/` responds
+3. Runs `npm run test`
+
+### Run suites
+
+```bash
+# Local fixtures served from container
+docker compose run --rm tests-local
+
+# Hit external staging/production URLs
+docker compose run --rm tests-staging
+docker compose run --rm tests-production
+```
+
+Override base URL/browsers as needed:
+
+```bash
+docker compose run --rm \
+  -e BASE_URL=http://host.docker.internal:4000/fashionhub/ \
+  -e BROWSERS=chromium \
+  tests-local
+```
+
+---
+
+## 6. Artifacts & Reports
+
+- HTML report: `html-report/` (generated on demand)
+- Traces / screenshots / videos: `test-results/`
+- PR export CSVs: `test-results/artifacts/prs.csv`
+- Auth storage state (when enabled): `storage/auth.json`
+
+Open the last HTML report:
+
+```bash
+npx playwright show-report html-report
+```
+
+Inspect a trace:
+
+```bash
+npx playwright show-trace test-results/**/trace.zip
+```
+
+---
+
+
+
+## 7. CI Integration Examples
+
+### GitHub Actions
+
 ```yaml
-name: e2e
-on: [push, pull_request]
+name: Playwright E2E
+on:
+  push:
+    branches: [main]
+  pull_request:
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with:
+          node-version: 20
+
       - run: npm ci
       - run: npm run setup
-      - run: BASE_URL=https://playwright.dev/ BROWSERS=chromium npm test
+
+      - env:
+          ENV_NAME: production
+          BROWSERS: chromium
+        run: npm test
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: html-report
           path: html-report
 ```
 
-## Page Object example
-See `src/pages/HomePage.ts`. Add domain-specific methods here.
 
-## Reporting & Artifacts
-- HTML report in `./html-report`
-- Traces/videos/screenshots in `./test-results` (trace on first retry)
+## 8. Git Hygiene
 
-## Notes
-- M1/M2 Macs: Playwright handles native deps via `npm run setup`.
-- If you hit ESM/Node errors, ensure **Node >= 18.19**.
-- Keep secrets out of Git — pass via CI env.
-```
+The accompanying `.gitignore` excludes dependencies, environment files, generated reports, CSV artifacts, and editor clutter. To commit the project:
 
 ---
-## Multi-environment support
-`src/config/environments.json` defines friendly names → base URLs:
-- local → http://localhost:4000/fashionhub/
-- staging → https://staging-env/fashionhub/
-- production → https://pocketaces2.github.io/fashionhub/
 
-**Precedence** for baseUrl: `BASE_URL` (explicit override) **>** `ENV_NAME` mapping **>** config files **>** default.
-```bash
-# Run against production in all browsers
-ENV_NAME=production npm test
+## Troubleshooting Tips
 
-# Force a custom URL (overrides ENV_NAME)
-BASE_URL=http://localhost:4000/fashionhub/ npm test
+- **`net::ERR_CONNECTION_REFUSED` inside Docker**: Ensure either the container-hosted static server is running (`tests-local` service) or override `BASE_URL` to reachable host/remote addresses.
+- **ESM import errors**: Confirm Node 18.19+, and that `npm run setup` was executed to install browsers.
+- **Console test failing intentionally**: Visit `about.html`—the script logs `This is an intentional error message!` to validate the reporting path.
 
-# Select browsers
-BROWSERS=chromium,firefox npm test
-```
-
-## Handy scripts
-```bash
-npm run test:env:local
-npm run test:env:staging
-npm run test:env:prod
-```
-
-## Docker
-```bash
-npm run docker:build
-docker run --rm -e ENV_NAME=production -e BROWSERS=chromium pw-challenge
-# or with compose
-docker compose up --build
-```
-
-## Jenkins (Declarative Pipeline)
-A `Jenkinsfile` is included with a **matrix** over envs and browsers.
-
-## GitHub Actions
-`.github/workflows/e2e-matrix.yml` runs a matrix across envs and browsers and uploads the HTML report.
-
-## Secrets & Auth (no hardcoding)
-- Use **environment variables** for credentials (preferred) and `dotenv` locally.
-- Never commit secrets. A `.env.example` is provided; copy to `.env.local` and fill.
-
-### Local
-```bash
-cp .env.example .env.local
-# edit .env.local with USER_EMAIL / USER_PASSWORD and AUTH_LOGIN_URL etc.
-npm run auth:setup:local     # generates storage/auth.json
-npm run test:local           # runs tests with dotenv
-```
-
-### CI (GitHub Actions)
-```yaml
-- name: Run Playwright with secrets
-  env:
-    USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
-    USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
-    AUTH_ENABLED: 'true'
-    AUTH_LOGIN_URL: 'https://your-app.example.com/login'
-  run: |
-    npm run auth:setup
-    ENV_NAME=production BROWSERS=chromium npm test
-```
-
-### How it works
-- `tests/setup/auth.setup.ts` performs a login when `AUTH_ENABLED=true` and writes a storage state to `storage/auth.json` (path customizable via `STORAGE_STATE`).
-- `src/fixtures/auth.ts` uses that storage state automatically when present, so tests can start already authenticated.
-
-### Guardrails
-- If `AUTH_ENABLED=true` but required env vars are missing, the setup test fails fast with a clear error.
-- For custom forms, override `AUTH_EMAIL_SELECTOR`, `AUTH_PASSWORD_SELECTOR`, and `AUTH_SUBMIT_SELECTOR`.
+Happy testing!!!
